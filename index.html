@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Japanse Getallen Leren - Interactieve Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            scroll-behavior: smooth;
+        }
+        .perspective-1000 { perspective: 1000px; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        .preserve-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        
+        #listModule::-webkit-scrollbar { width: 6px; }
+        #listModule::-webkit-scrollbar-track { background: #f1f1f1; }
+        #listModule::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 10px; }
+        
+        @keyframes pulse-soft {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 pt-8">
+
+    <!-- Navigatie -->
+    <div class="mb-6 flex flex-wrap justify-center gap-2 bg-white p-1 rounded-2xl shadow-sm border border-gray-200 sticky top-4 z-10">
+        <button onclick="switchMode('quiz')" id="navQuiz" class="px-4 py-2 rounded-xl font-bold transition-all bg-indigo-600 text-white text-sm">Quiz</button>
+        <button onclick="switchMode('flashcards')" id="navFlash" class="px-4 py-2 rounded-xl font-bold transition-all text-gray-500 hover:bg-gray-100 text-sm">Flashcards</button>
+        <button onclick="switchMode('list')" id="navList" class="px-4 py-2 rounded-xl font-bold transition-all text-gray-500 hover:bg-gray-100 text-sm">Overzicht</button>
+    </div>
+
+    <div id="app" class="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100 mb-8">
+        
+        <!-- HEADER -->
+        <div class="bg-indigo-600 p-5 text-white text-center">
+            <h1 class="text-xl font-bold" id="headerTitle">Japanse Getallen Quiz</h1>
+            <p class="text-indigo-100 text-xs mt-1" id="headerSubtitle">Basis (1 t/m 10)</p>
+        </div>
+
+        <!-- QUIZ MODULE -->
+        <div id="quizModule" class="p-6">
+            <div class="flex justify-between mb-4 text-xs font-semibold text-gray-400">
+                <span id="progressText">Vraag 1 van 10</span>
+                <span id="scoreText">Score: 0</span>
+            </div>
+
+            <div class="text-center mb-6">
+                <div class="text-6xl font-bold text-gray-800 mb-1" id="targetNumber">1</div>
+                <div class="text-gray-400 text-xs italic">Typ de Romaji uitspraak</div>
+            </div>
+
+            <div class="space-y-3">
+                <input type="text" id="answerInput" autocomplete="off" placeholder="Bijv: ichi" 
+                       class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:outline-none text-center text-lg">
+                
+                <div class="flex gap-2">
+                    <button id="checkBtn" onclick="checkAnswer()" class="flex-[2] bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-md active:scale-95 transition-all">Controleer</button>
+                    <button id="hintBtn" onclick="toggleHint()" class="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-700 font-bold px-3 py-3 rounded-xl border border-amber-200 active:scale-95 transition-all">Spieken</button>
+                </div>
+            </div>
+
+            <div id="feedback" class="mt-4 h-10 flex items-center justify-center rounded-xl font-bold text-sm hidden"></div>
+
+            <!-- HINT BOX -->
+            <div id="hiraganaHint" class="mt-4 p-4 bg-amber-50 rounded-xl border-2 border-dashed border-amber-200 text-center hidden transition-all">
+                <p class="text-[10px] text-amber-600 uppercase font-black mb-1 tracking-widest">Hiragana Hint</p>
+                <p class="text-4xl text-gray-800 font-bold mb-3" id="hintText"></p>
+                <div class="pt-3 border-t border-amber-100">
+                    <button id="showRomajiHintBtn" onclick="toggleRomajiHint()" class="text-[10px] bg-white px-3 py-1 rounded-full shadow-sm text-indigo-500 font-bold hover:bg-indigo-50 border border-indigo-100 uppercase">Toon Romaji</button>
+                    <p id="romajiHintText" class="text-xl text-indigo-600 font-bold mt-2 hidden"></p>
+                </div>
+            </div>
+            
+            <div class="mt-6 w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
+                <div id="progressBar" class="bg-indigo-500 h-full transition-all duration-500" style="width: 10%"></div>
+            </div>
+        </div>
+
+        <!-- FLASHCARD MODULE -->
+        <div id="flashcardModule" class="p-6 hidden text-center">
+            <div class="flex justify-center mb-4 gap-2">
+                <button onclick="setFlashMode('JP-NL')" id="modeJPNL" class="text-[10px] px-3 py-1 rounded-full border-2 border-indigo-600 bg-indigo-50 text-indigo-600 font-bold uppercase">Jap → NL</button>
+                <button onclick="setFlashMode('NL-JP')" id="modeNLJP" class="text-[10px] px-3 py-1 rounded-full border-2 border-gray-200 text-gray-500 font-bold uppercase">NL → Jap</button>
+            </div>
+
+            <div class="perspective-1000 h-56 w-full cursor-pointer mx-auto" onclick="flipCard()">
+                <div id="cardInner" class="relative w-full h-full transition-transform duration-500 preserve-3d">
+                    <div class="absolute inset-0 backface-hidden bg-indigo-50 border-2 border-indigo-100 rounded-2xl flex flex-col items-center justify-center p-4 shadow-sm">
+                        <span id="cardLabelFront" class="text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-2">Vraag</span>
+                        <h2 id="cardTextFront" class="text-5xl font-bold text-indigo-900">1</h2>
+                        <p class="text-[10px] text-indigo-300 mt-6 italic">Tik om te draaien</p>
+                    </div>
+                    <div class="absolute inset-0 backface-hidden bg-white border-2 border-indigo-500 rounded-2xl flex flex-col items-center justify-center p-4 shadow-lg rotate-y-180">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Antwoord</span>
+                        <h2 id="cardTextBackMain" class="text-3xl font-bold text-gray-800">ichi</h2>
+                        <h3 id="cardTextBackSub" class="text-xl text-indigo-600 mt-1">いち</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center mt-6 gap-4">
+                <button onclick="prevCard()" class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                </button>
+                <span id="flashCounter" class="text-xs text-gray-400 font-bold uppercase tracking-widest">1 / 10</span>
+                <button onclick="nextCard()" class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- OVERZICHT MODULE -->
+        <div id="listModule" class="p-5 hidden max-h-[60vh] overflow-y-auto">
+            <h2 class="text-lg font-bold text-indigo-700 mb-3 border-b border-indigo-100 pb-1">Getallen (1 - 10)</h2>
+            <ul class="space-y-1 mb-6 text-sm">
+                <li class="flex justify-between bg-gray-50 p-2 rounded"><span>1</span> <span>ichi (いち)</span></li>
+                <li class="flex justify-between bg-white p-2 rounded"><span>2</span> <span>ni (に)</span></li>
+                <li class="flex justify-between bg-gray-50 p-2 rounded"><span>3</span> <span>san (さん)</span></li>
+                <li class="flex justify-between bg-white p-2 rounded"><span>4</span> <span>yon (よん)</span></li>
+                <li class="flex justify-between bg-gray-50 p-2 rounded"><span>5</span> <span>go (ご)</span></li>
+                <li class="flex justify-between bg-white p-2 rounded"><span>6</span> <span>roku (ろく)</span></li>
+                <li class="flex justify-between bg-gray-50 p-2 rounded"><span>7</span> <span>nana (なな)</span></li>
+                <li class="flex justify-between bg-white p-2 rounded"><span>8</span> <span>hachi (はち)</span></li>
+                <li class="flex justify-between bg-gray-50 p-2 rounded"><span>9</span> <span>kyuu (きゅう)</span></li>
+                <li class="flex justify-between bg-white p-2 rounded"><span>10</span> <span>juu (じゅう)</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-3xl p-8 max-w-xs w-full text-center shadow-2xl">
+            <div class="text-5xl mb-4">🎉</div>
+            <h2 class="text-2xl font-bold mb-2">Klaar!</h2>
+            <p id="finalScore" class="text-gray-600 mb-6 text-sm"></p>
+            <button onclick="resetGame()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700">Nog een keer</button>
+        </div>
+    </div>
+
+    <script>
+        const numbers = [
+            { n: 1, nl: "Eén", romaji: "ichi", hiragana: "いち" },
+            { n: 2, nl: "Twee", romaji: "ni", hiragana: "に" },
+            { n: 3, nl: "Drie", romaji: "san", hiragana: "さん" },
+            { n: 4, nl: "Vier", romaji: "yon", hiragana: "よん", alt: "shi" },
+            { n: 5, nl: "Vijf", romaji: "go", hiragana: "ご" },
+            { n: 6, nl: "Zes", romaji: "roku", hiragana: "ろく" },
+            { n: 7, nl: "Zeven", romaji: "nana", hiragana: "なな", alt: "shichi" },
+            { n: 8, nl: "Acht", romaji: "hachi", hiragana: "はち" },
+            { n: 9, nl: "Negen", romaji: "kyuu", hiragana: "きゅう", alt: "ku" },
+            { n: 10, nl: "Tien", romaji: "juu", hiragana: "じゅう" }
+        ];
+
+        let currentIndex = 0, score = 0, shuffledNumbers = [];
+        let flashIndex = 0, isFlipped = false, flashMode = 'JP-NL';
+
+        function switchMode(mode) {
+            document.getElementById('navQuiz').className = mode === 'quiz' ? "px-4 py-2 rounded-xl font-bold transition-all bg-indigo-600 text-white text-sm" : "px-4 py-2 rounded-xl font-bold transition-all text-gray-500 hover:bg-gray-100 text-sm";
+            document.getElementById('navFlash').className = mode === 'flashcards' ? "px-4 py-2 rounded-xl font-bold transition-all bg-indigo-600 text-white text-sm" : "px-4 py-2 rounded-xl font-bold transition-all text-gray-500 hover:bg-gray-100 text-sm";
+            document.getElementById('navList').className = mode === 'list' ? "px-4 py-2 rounded-xl font-bold transition-all bg-indigo-600 text-white text-sm" : "px-4 py-2 rounded-xl font-bold transition-all text-gray-500 hover:bg-gray-100 text-sm";
+            
+            document.getElementById('quizModule').classList.toggle('hidden', mode !== 'quiz');
+            document.getElementById('flashcardModule').classList.toggle('hidden', mode !== 'flashcards');
+            document.getElementById('listModule').classList.toggle('hidden', mode !== 'list');
+
+            if (mode === 'quiz') initGame();
+            if (mode === 'flashcards') updateFlashcard();
+        }
+
+        function initGame() {
+            shuffledNumbers = [...numbers].sort(() => Math.random() - 0.5);
+            currentIndex = 0; score = 0;
+            updateUI();
+        }
+
+        function updateUI() {
+            const current = shuffledNumbers[currentIndex];
+            document.getElementById('targetNumber').textContent = current.n;
+            document.getElementById('answerInput').value = "";
+            document.getElementById('answerInput').focus();
+            document.getElementById('feedback').classList.add('hidden');
+            document.getElementById('hiraganaHint').classList.add('hidden');
+            document.getElementById('romajiHintText').classList.add('hidden');
+            document.getElementById('showRomajiHintBtn').textContent = "Toon Romaji";
+            document.getElementById('progressText').textContent = `Vraag ${currentIndex + 1} van 10`;
+            document.getElementById('scoreText').textContent = `Score: ${score}`;
+            document.getElementById('progressBar').style.width = `${((currentIndex + 1) / 10) * 100}%`;
+            document.getElementById('hintText').textContent = current.hiragana;
+            document.getElementById('romajiHintText').textContent = current.romaji;
+        }
+
+        function toggleHint() {
+            const hintBox = document.getElementById('hiraganaHint');
+            hintBox.classList.toggle('hidden');
+            if (!hintBox.classList.contains('hidden')) {
+                // Scroll automatisch zodat de hint in beeld komt
+                setTimeout(() => {
+                    hintBox.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                }, 100);
+            }
+        }
+
+        function toggleRomajiHint() {
+            const text = document.getElementById('romajiHintText');
+            const btn = document.getElementById('showRomajiHintBtn');
+            text.classList.toggle('hidden');
+            btn.textContent = text.classList.contains('hidden') ? "Toon Romaji" : "Verberg Romaji";
+        }
+
+        function checkAnswer() {
+            const user = document.getElementById('answerInput').value.trim().toLowerCase();
+            const current = shuffledNumbers[currentIndex];
+            const correct = user === current.romaji || (current.alt && user === current.alt);
+
+            const fb = document.getElementById('feedback');
+            fb.classList.remove('hidden');
+            if (correct) {
+                score++;
+                fb.textContent = "✓ Goed!";
+                fb.className = "mt-4 h-10 flex items-center justify-center rounded-xl font-bold text-sm bg-green-100 text-green-700";
+            } else {
+                fb.textContent = `✕ Fout: ${current.romaji}`;
+                fb.className = "mt-4 h-10 flex items-center justify-center rounded-xl font-bold text-sm bg-red-100 text-red-700";
+            }
+
+            document.getElementById('checkBtn').disabled = true;
+            setTimeout(() => {
+                currentIndex++;
+                document.getElementById('checkBtn').disabled = false;
+                if (currentIndex < 10) updateUI(); else showFinal();
+            }, 1200);
+        }
+
+        function showFinal() {
+            document.getElementById('finalScore').textContent = `Je hebt ${score} van de 10 goed!`;
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            document.getElementById('modal').classList.add('hidden');
+            initGame();
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            document.getElementById('cardInner').style.transform = isFlipped ? 'rotateY(180deg)' : 'rotateY(0)';
+        }
+
+        function updateFlashcard() {
+            isFlipped = false;
+            document.getElementById('cardInner').style.transform = 'rotateY(0)';
+            const c = numbers[flashIndex];
+            if (flashMode === 'JP-NL') {
+                document.getElementById('cardLabelFront').textContent = "Japans";
+                document.getElementById('cardTextFront').textContent = c.romaji;
+                document.getElementById('cardTextBackMain').textContent = c.nl;
+                document.getElementById('cardTextBackSub').textContent = `Getal: ${c.n}`;
+            } else {
+                document.getElementById('cardLabelFront').textContent = "Nederlands";
+                document.getElementById('cardTextFront').textContent = c.nl;
+                document.getElementById('cardTextBackMain').textContent = c.romaji;
+                document.getElementById('cardTextBackSub').textContent = c.hiragana;
+            }
+            document.getElementById('flashCounter').textContent = `${flashIndex + 1} / 10`;
+        }
+
+        function nextCard() { flashIndex = (flashIndex + 1) % 10; updateFlashcard(); }
+        function prevCard() { flashIndex = (flashIndex - 1 + 10) % 10; updateFlashcard(); }
+        function setFlashMode(m) {
+            flashMode = m;
+            document.getElementById('modeJPNL').className = m === 'JP-NL' ? "text-[10px] px-3 py-1 rounded-full border-2 border-indigo-600 bg-indigo-50 text-indigo-600 font-bold uppercase" : "text-[10px] px-3 py-1 rounded-full border-2 border-gray-200 text-gray-500 font-bold uppercase";
+            document.getElementById('modeNLJP').className = m === 'NL-JP' ? "text-[10px] px-3 py-1 rounded-full border-2 border-indigo-600 bg-indigo-50 text-indigo-600 font-bold uppercase" : "text-[10px] px-3 py-1 rounded-full border-2 border-gray-200 text-gray-500 font-bold uppercase";
+            updateFlashcard();
+        }
+
+        document.getElementById('answerInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !document.getElementById('checkBtn').disabled) checkAnswer();
+        });
+
+        initGame();
+    </script>
+</body>
+</html>
